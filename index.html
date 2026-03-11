@@ -1,0 +1,356 @@
+import React, { useState } from 'react';
+import { ChevronRight, ChevronLeft, Play, RotateCcw, CheckCircle2 } from 'lucide-react';
+
+export default function App() {
+  const [step, setStep] = useState(0);
+
+  // Define exact coordinates and states for each step to ensure precise animations
+  const getSimState = () => {
+    // Default / Step 0 & 1: Separate
+    let cx1 = 220;
+    let cx2 = 580;
+    
+    // O1 bonding electrons (Start)
+    let o1_e1 = { x: 116, y: -31 };
+    let o1_e2 = { x: 116, y: 31 };
+    // O2 bonding electrons (Start)
+    let o2_e1 = { x: -116, y: -31 };
+    let o2_e2 = { x: -116, y: 31 };
+
+    let showUnpairedHighlight = false;
+    let showBondHighlight = false;
+    let showOctetHighlight = false;
+    let showO2Text = false;
+
+    if (step === 1) {
+      showUnpairedHighlight = true;
+    }
+
+    if (step >= 2) {
+      // Atoms move closer
+      cx1 = 320;
+      cx2 = 480;
+      // Bonding electrons move to the shared center overlap
+      o1_e1 = { x: 65, y: -15 };
+      o1_e2 = { x: 65, y: 15 };
+      o2_e1 = { x: -65, y: -15 };
+      o2_e2 = { x: -65, y: 15 };
+    }
+
+    if (step >= 3) {
+      showBondHighlight = true;
+      showO2Text = true;
+    }
+
+    if (step >= 4) {
+      showOctetHighlight = true;
+    }
+
+    return {
+      cx1, cx2,
+      o1_e1, o1_e2, o2_e1, o2_e2,
+      showUnpairedHighlight, showBondHighlight, showOctetHighlight, showO2Text
+    };
+  };
+
+  const sim = getSimState();
+
+  // Non-bonding electrons (static relative to their atom center)
+  const o1_nonbond = [
+    { x: -85, y: -85 }, { x: -60, y: -104 }, // Top-left pair
+    { x: -85, y: 85 }, { x: -60, y: 104 }    // Bottom-left pair
+  ];
+  
+  const o2_nonbond = [
+    { x: 85, y: -85 }, { x: 60, y: -104 },   // Top-right pair
+    { x: 85, y: 85 }, { x: 60, y: 104 }      // Bottom-right pair
+  ];
+
+  // Inner shell electrons (static)
+  const o1_inner = [
+    { x: 0, y: -60 }, { x: 0, y: 60 }
+  ];
+  
+  const o2_inner = [
+    { x: 0, y: -60 }, { x: 0, y: 60 }
+  ];
+
+  const nextStep = () => setStep(s => Math.min(5, s + 1));
+  const prevStep = () => setStep(s => Math.max(0, s - 1));
+  const reset = () => setStep(0);
+
+  // Reusable Electron Component
+  const Electron = ({ cx, cy, isHighlighted }) => (
+    <g style={{ transition: 'all 2s ease-in-out' }} transform={`translate(${cx}, ${cy})`}>
+      {/* Subtle pulsing background to simulate motion/energy */}
+      <circle r="12" className="fill-blue-400 animate-ping opacity-20" />
+      {/* Highlight for unpaired electrons */}
+      <circle 
+        r="16" 
+        className="fill-yellow-400" 
+        style={{ 
+          opacity: isHighlighted ? 0.6 : 0, 
+          transition: 'opacity 0.5s ease-in-out' 
+        }} 
+      />
+      {/* Core electron */}
+      <circle r="7" className="fill-blue-600 shadow-sm" />
+    </g>
+  );
+
+  return (
+    <div className="flex flex-col items-center p-4 md:p-8 bg-slate-100 min-h-screen font-sans text-slate-800">
+      
+      <div className="w-full max-w-5xl bg-white rounded-2xl shadow-xl overflow-hidden flex flex-col">
+        {/* Header */}
+        <div className="bg-blue-600 p-6 text-white text-center">
+          <h1 className="text-2xl md:text-3xl font-bold">
+            Mô phỏng: Sự hình thành liên kết trong phân tử Oxygen (O₂)
+          </h1>
+          <p className="mt-2 text-blue-100 text-sm md:text-base">
+            Môn: Khoa học tự nhiên - Hóa học
+          </p>
+        </div>
+
+        {/* Main Content Area */}
+        <div className="flex flex-col flex-grow">
+          
+          {/* SVG Simulation Stage */}
+          <div className="relative w-full bg-slate-50 flex justify-center border-b border-slate-200 overflow-hidden" style={{ height: '360px' }}>
+            <svg 
+              viewBox="0 0 800 400" 
+              className="w-full h-full max-w-4xl"
+              preserveAspectRatio="xMidYMid meet"
+            >
+              <defs>
+                <filter id="glow">
+                  <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
+                  <feMerge>
+                    <feMergeNode in="coloredBlur"/>
+                    <feMergeNode in="SourceGraphic"/>
+                  </feMerge>
+                </filter>
+              </defs>
+
+              {/* OVERLAYS & HIGHLIGHTS */}
+              
+              {/* Bond Highlight (Oval in the middle) */}
+              <ellipse 
+                cx="400" cy="200" 
+                rx="45" ry="55" 
+                className="fill-orange-200 stroke-orange-400 stroke-2"
+                style={{ 
+                  opacity: sim.showBondHighlight ? 0.6 : 0, 
+                  transition: 'opacity 1s ease-in-out 1s' // delayed appearance
+                }} 
+              />
+
+              {/* ATOM 1 (Left) */}
+              <g style={{ transition: 'all 2s ease-in-out' }} transform={`translate(${sim.cx1}, 200)`}>
+                {/* Electron Shells */}
+                <circle r="120" className="fill-none stroke-slate-300 stroke-2" strokeDasharray="8,8" />
+                <circle r="60" className="fill-none stroke-slate-300 stroke-2" strokeDasharray="5,5" />
+                
+                {/* Nucleus */}
+                <circle r="36" className="fill-red-500" filter="url(#glow)" />
+                <text x="0" y="0" className="fill-white text-2xl font-bold" textAnchor="middle" dominantBaseline="central">+8</text>
+                <text x="0" y="145" className="fill-slate-600 text-3xl font-bold" textAnchor="middle" dominantBaseline="central">O</text>
+                
+                {/* Inner electrons */}
+                {o1_inner.map((pos, i) => (
+                  <Electron key={`o1_in_${i}`} cx={pos.x} cy={pos.y} isHighlighted={false} />
+                ))}
+
+                {/* Non-bonding electrons */}
+                {o1_nonbond.map((pos, i) => (
+                  <Electron key={`o1_nb_${i}`} cx={pos.x} cy={pos.y} isHighlighted={false} />
+                ))}
+                
+                {/* Bonding electrons */}
+                <Electron cx={sim.o1_e1.x} cy={sim.o1_e1.y} isHighlighted={sim.showUnpairedHighlight} />
+                <Electron cx={sim.o1_e2.x} cy={sim.o1_e2.y} isHighlighted={sim.showUnpairedHighlight} />
+              </g>
+
+              {/* ATOM 2 (Right) */}
+              <g style={{ transition: 'all 2s ease-in-out' }} transform={`translate(${sim.cx2}, 200)`}>
+                {/* Electron Shells */}
+                <circle r="120" className="fill-none stroke-slate-300 stroke-2" strokeDasharray="8,8" />
+                <circle r="60" className="fill-none stroke-slate-300 stroke-2" strokeDasharray="5,5" />
+                
+                {/* Nucleus */}
+                <circle r="36" className="fill-red-500" filter="url(#glow)" />
+                <text x="0" y="0" className="fill-white text-2xl font-bold" textAnchor="middle" dominantBaseline="central">+8</text>
+                <text x="0" y="145" className="fill-slate-600 text-3xl font-bold" textAnchor="middle" dominantBaseline="central">O</text>
+                
+                {/* Inner electrons */}
+                {o2_inner.map((pos, i) => (
+                  <Electron key={`o2_in_${i}`} cx={pos.x} cy={pos.y} isHighlighted={false} />
+                ))}
+
+                {/* Non-bonding electrons */}
+                {o2_nonbond.map((pos, i) => (
+                  <Electron key={`o2_nb_${i}`} cx={pos.x} cy={pos.y} isHighlighted={false} />
+                ))}
+                
+                {/* Bonding electrons */}
+                <Electron cx={sim.o2_e1.x} cy={sim.o2_e1.y} isHighlighted={sim.showUnpairedHighlight} />
+                <Electron cx={sim.o2_e2.x} cy={sim.o2_e2.y} isHighlighted={sim.showUnpairedHighlight} />
+              </g>
+
+              {/* O=O Text Overlay */}
+              <text 
+                x="400" y="365" 
+                className="text-4xl font-extrabold fill-slate-800" 
+                textAnchor="middle"
+                style={{ 
+                  opacity: sim.showO2Text ? 1 : 0, 
+                  transition: 'opacity 1s ease-in-out 1.5s' 
+                }}
+              >
+                O = O
+              </text>
+            </svg>
+          </div>
+
+          {/* Text and Info Panel */}
+          <div className="p-6 md:p-8 min-h-[220px] flex items-center justify-center bg-white">
+            
+            {step === 0 && (
+              <div className="w-full max-w-2xl animate-fade-in">
+                <h2 className="text-xl font-bold text-blue-700 mb-4 flex items-center gap-2">
+                  <CheckCircle2 className="w-6 h-6" /> Câu hỏi khởi động:
+                </h2>
+                <div className="space-y-4 text-lg bg-blue-50 p-6 rounded-xl border border-blue-100">
+                  <p className="flex items-start gap-3">
+                    <span className="font-bold text-blue-600">1.</span>
+                    Nguyên tử oxygen có bao nhiêu electron ở lớp ngoài cùng?
+                  </p>
+                  <p className="flex items-start gap-3">
+                    <span className="font-bold text-blue-600">2.</span>
+                    Trong bảng tuần hoàn, nguyên tử oxygen gần với nguyên tử khí hiếm nào nhất?
+                  </p>
+                </div>
+                <p className="text-center mt-6 text-slate-500 italic">Nhấn "Bắt đầu" để quan sát mô phỏng và tìm câu trả lời.</p>
+              </div>
+            )}
+
+            {step === 1 && (
+              <div className="text-center space-y-3 animate-fade-in">
+                <p className="text-2xl font-semibold text-slate-800">
+                  Nguyên tử O có 2 lớp electron: lớp trong cùng <span className="text-blue-600">2 electron</span>, lớp ngoài cùng <span className="text-blue-600">6 electron</span>.
+                </p>
+                <p className="text-lg text-slate-600">
+                  (Chú ý 2 electron độc thân ở lớp ngoài cùng được tô sáng đã sẵn sàng tham gia liên kết).
+                </p>
+              </div>
+            )}
+
+            {step === 2 && (
+              <div className="text-center space-y-3 animate-fade-in">
+                <p className="text-2xl font-semibold text-slate-800">
+                  Khi tiến lại gần nhau, mỗi nguyên tử O <span className="text-orange-500">góp chung 2 electron</span> ở lớp ngoài cùng.
+                </p>
+              </div>
+            )}
+
+            {step === 3 && (
+              <div className="text-center space-y-3 animate-fade-in">
+                <p className="text-2xl font-semibold text-slate-800">
+                  Hình thành <span className="text-orange-500">2 cặp electron dùng chung</span>.
+                </p>
+                <p className="text-xl font-medium text-blue-700">
+                  Tạo liên kết cộng hóa trị đôi trong phân tử O₂.
+                </p>
+              </div>
+            )}
+
+            {step === 4 && (
+              <div className="text-center space-y-3 animate-fade-in">
+                <p className="text-2xl font-semibold text-slate-800">
+                  Lúc này, mỗi nguyên tử O đạt <span className="text-green-600">8 electron</span> lớp ngoài cùng.
+                </p>
+                <p className="text-xl font-medium text-green-700 bg-green-50 inline-block px-6 py-2 rounded-full border border-green-200">
+                  Cấu hình electron bền vững giống khí hiếm neon.
+                </p>
+              </div>
+            )}
+
+            {step === 5 && (
+              <div className="w-full max-w-3xl animate-fade-in">
+                <h2 className="text-xl font-bold text-green-700 mb-4 flex items-center gap-2">
+                  <CheckCircle2 className="w-6 h-6" /> Câu hỏi ôn tập:
+                </h2>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="bg-slate-50 p-5 rounded-xl border border-slate-200">
+                    <p className="font-semibold text-slate-700 mb-2 border-b pb-2">Trước khi liên kết:</p>
+                    <p className="mb-2"><strong>1.</strong> Nguyên tử oxygen có bao nhiêu electron ở lớp ngoài cùng?</p>
+                    <p><strong>2.</strong> Trong bảng tuần hoàn, nguyên tử oxygen gần với nguyên tử khí hiếm nào nhất?</p>
+                  </div>
+                  <div className="bg-green-50 p-5 rounded-xl border border-green-200">
+                    <p className="font-semibold text-green-800 mb-2 border-b border-green-200 pb-2">Sau khi liên kết:</p>
+                    <p className="mb-2"><strong>3.</strong> Sau khi tạo liên kết, mỗi nguyên tử oxygen có bao nhiêu electron ở lớp ngoài cùng?</p>
+                    <p><strong>4.</strong> Sau khi tạo liên kết, nguyên tử oxygen có cấu trúc electron giống khí hiếm nào?</p>
+                  </div>
+                </div>
+              </div>
+            )}
+
+          </div>
+
+          {/* Controls */}
+          <div className="bg-slate-100 p-4 border-t border-slate-200 flex flex-wrap items-center justify-center gap-4">
+            {step === 0 ? (
+              <button 
+                onClick={nextStep}
+                className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 rounded-full font-semibold text-lg transition-colors shadow-md hover:shadow-lg"
+              >
+                <Play className="w-5 h-5" /> Bắt đầu mô phỏng
+              </button>
+            ) : (
+              <>
+                <button 
+                  onClick={prevStep}
+                  disabled={step === 1}
+                  className={`flex items-center gap-2 px-6 py-3 rounded-full font-semibold text-lg transition-all ${
+                    step === 1 
+                    ? 'bg-slate-200 text-slate-400 cursor-not-allowed' 
+                    : 'bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 shadow-sm hover:shadow'
+                  }`}
+                >
+                  <ChevronLeft className="w-5 h-5" /> Quay lại
+                </button>
+                
+                {step < 5 ? (
+                  <button 
+                    onClick={nextStep}
+                    className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 rounded-full font-semibold text-lg transition-colors shadow-md hover:shadow-lg"
+                  >
+                    Tiếp theo <ChevronRight className="w-5 h-5" />
+                  </button>
+                ) : (
+                  <button 
+                    onClick={reset}
+                    className="flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white px-8 py-3 rounded-full font-semibold text-lg transition-colors shadow-md hover:shadow-lg"
+                  >
+                    <RotateCcw className="w-5 h-5" /> Xem lại từ đầu
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+
+        </div>
+      </div>
+
+      <style jsx global>{`
+        @keyframes fade-in {
+          from { opacity: 0; transform: translateY(10px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+          animation: fade-in 0.5s ease-out forwards;
+        }
+      `}</style>
+    </div>
+  );
+}
